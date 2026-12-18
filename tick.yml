@@ -1,0 +1,40 @@
+name: medtimer-tick
+
+# Calls MedTimer's reminder tick. The app has no clock of its own: PythonAnywhere's
+# free tier cannot run scheduled tasks, so this is what makes a dose-time
+# notification actually leave the server.
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # cheap floor: every 5 minutes
+    - cron: '7 */6 * * *'   # long runner: once a minute for ~5h45m
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tick:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/5 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: one ping
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 25 "https://medtimer.pythonanywhere.com/cron/tick?k=${{ secrets.TICK_KEY }}")
+          echo "tick -> $code"
+          test "$code" = "200"
+
+  loop:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7 */6 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: ping once a minute
+        run: |
+          end=$(( $(date +%s) + 20700 ))
+          n=0
+          while [ "$(date +%s)" -lt "$end" ]; do
+            curl -s -o /dev/null -m 25 "https://medtimer.pythonanywhere.com/cron/tick?k=${{ secrets.TICK_KEY }}"
+            n=$((n+1))
+            sleep 60
+          done
+          echo "pings: $n"
