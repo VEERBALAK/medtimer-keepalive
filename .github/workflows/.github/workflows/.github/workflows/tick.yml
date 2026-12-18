@@ -1,0 +1,23 @@
+name: medtimer-tick
+
+# PythonAnywhere's free tier cannot schedule anything, so nothing on the server
+# knows a dose time has arrived. This workflow is the clock: each run calls
+# MedTimer's tick every 50 seconds for about five minutes, and runs start every
+# five minutes, so a reminder leaves the server within a minute of its time.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: ping the tick endpoint
+        run: |
+          for i in $(seq 1 6); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 "https://medtimer.pythonanywhere.com/cron/tick?k=${{ secrets.TICK_KEY }}")
+            echo "$(date -u +%H:%M:%S) tick -> $code"
+            sleep 50
+          done
